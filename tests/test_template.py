@@ -5,7 +5,7 @@ from __future__ import annotations
 import typing as t
 
 from django_docutils.template import DocutilsTemplates
-from django_docutils.views import DocutilsView
+from django_docutils.views import DocutilsResponse, DocutilsView
 
 from .constants import DEFAULT_RST
 
@@ -46,7 +46,8 @@ def test_view(settings: t.Any, tmp_path: pathlib.Path, rf: RequestFactory) -> No
     home_view = HomeView()
     home_view.setup(request)
     rendered_response = home_view.render_to_response()
-    rendered_response.render()  # type:ignore
+    assert isinstance(rendered_response, DocutilsResponse)
+    rendered_response.render()
     assert (
         rendered_response.content.decode("utf-8")
         == r"""<div class="document" id="hey">

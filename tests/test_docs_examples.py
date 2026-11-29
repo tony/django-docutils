@@ -171,7 +171,8 @@ def test_class_based_view_example_renders_documented_html(
 
     home_view = HomeView()
     home_view.setup(request)
-    response = t.cast(DocutilsResponse, home_view.render_to_response())
+    response = home_view.render_to_response()
+    assert isinstance(response, DocutilsResponse)
     response.render()
 
     assert _normalize_html(response.content.decode("utf-8")) == expected_html
