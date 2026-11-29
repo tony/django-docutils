@@ -20,9 +20,8 @@ def extract_title(document: nodes.document) -> str | None:
     str or None
         Title of document or None if not found.
     """
-    for node in document.traverse(nodes.PreBibliographic):  # type:ignore
-        if isinstance(node, nodes.title):
-            return node.astext()
+    for node in document.findall(nodes.title):
+        return node.astext()
     return None
 
 
@@ -45,7 +44,7 @@ def extract_metadata(document: nodes.document) -> dict[str, str]:
     License: BSD (https://github.com/adieu/mezzanine-cli/blob/master/setup.py)
     """
     output = {}
-    for docinfo in document.traverse(nodes.docinfo):
+    for docinfo in document.findall(nodes.docinfo):
         for element in docinfo.children:
             if not isinstance(element, nodes.Text) and not isinstance(
                 element,
@@ -79,9 +78,8 @@ def extract_metadata(document: nodes.document) -> dict[str, str]:
 
 def extract_subtitle(document: nodes.document) -> str | None:
     """Return the subtitle of the document."""
-    for node in document.traverse(nodes.PreBibliographic):  # type:ignore
-        if isinstance(node, nodes.subtitle):
-            return node.astext()
+    for node in document.findall(nodes.subtitle):
+        return node.astext()
     return None
 
 
@@ -102,7 +100,7 @@ def extract_abstract(doctree: nodes.document, length: int = 100) -> str:
     str
         truncated content, html tags removed
     """
-    paragraph_nodes = doctree.traverse(nodes.paragraph)
+    paragraph_nodes = doctree.findall(nodes.paragraph)
     text = ""
     for node in paragraph_nodes:
         text += node.astext()
