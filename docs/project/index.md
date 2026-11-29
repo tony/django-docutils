@@ -16,7 +16,7 @@ Development setup, running tests, submitting PRs.
 :::{grid-item-card} Code Style
 :link: code-style
 :link-type: doc
-[Ruff], [mypy], [NumPy-style docstrings][numpydoc], import conventions.
+[Ruff], [ty], [NumPy-style docstrings][numpydoc], import conventions.
 :::
 
 :::{grid-item-card} Releasing
@@ -36,5 +36,5 @@ releasing
 ```
 
 [Ruff]: https://docs.astral.sh/ruff/
-[mypy]: https://mypy-lang.org/
+[ty]: https://docs.astral.sh/ty/
 [numpydoc]: https://numpydoc.readthedocs.io/en/latest/format.html
