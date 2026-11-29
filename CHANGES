@@ -33,6 +33,8 @@ $ uvx --from 'django-docutils' --prerelease allow django-docutils
 _Upcoming changes will be written here._
 <!-- END PLACEHOLDER - ADD NEW CHANGELOG ENTRIES BELOW THIS LINE -->
 
+The return type of `process_metadata()` now covers third-party processors that return values such as datetimes or tuples. Callers can narrow a value to the type their processor supplies. ([#475](https://github.com/tony/django-docutils/pull/475))
+
 ### Breaking changes
 
 #### Python 3.11 is now the minimum
