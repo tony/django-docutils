@@ -123,9 +123,8 @@ def sanitize_doctree(
     )
     allowed_uri_schemes = get_allowed_uri_schemes()
 
-    raw_skip_allowed = (
-        settings.get("raw_enabled") is True and unsafe_docutils_settings_allowed()
-    )
+    unsafe_allowed = unsafe_docutils_settings_allowed()
+    raw_skip_allowed = settings.get("raw_enabled") is True and unsafe_allowed
     if not raw_skip_allowed:
         for raw_node in list(document.findall(nodes.raw)):
             if raw_node.get("django_docutils_trusted_raw") is not True:
@@ -144,16 +143,30 @@ def sanitize_doctree(
         if isinstance(refuri, str) and not _uri_is_allowed(refuri, allowed_uri_schemes):
             del target["refuri"]
 
+    allow_embedding = (
+        unsafe_allowed
+        and settings.get("file_insertion_enabled") is True
+        and getattr(document.settings, "file_insertion_enabled", False)
+    )
+    if not allow_embedding:
+        # Docutils accepts both writer-wide defaults and a per-image override.
+        if getattr(document.settings, "image_loading", None) == "embed":
+            document.settings.image_loading = "link"
+        if getattr(document.settings, "embed_images", None):
+            document.settings.embed_images = None
+
     for image in list(document.findall(nodes.image)):
         uri = image.get("uri")
         if isinstance(uri, str) and not _uri_is_allowed(uri, allowed_uri_schemes):
             _remove_node(image)
+        elif not allow_embedding and image.get("loading") == "embed":
+            image["loading"] = "link"
 
     # ``.. meta:: :http-equiv=refresh:`` emits a ``<meta>`` into the head
     # parts, outside the reference/target/image URI policy. A refresh forces
     # navigation regardless of scheme — a refresh to an allow-listed host is
     # still hostile — so the node is removed, not scheme-validated.
-    if not unsafe_docutils_settings_allowed():
+    if not unsafe_allowed:
         for meta_node in list(document.findall(nodes.meta)):
             http_equiv = meta_node.get("http-equiv")
             if isinstance(http_equiv, str) and http_equiv.lower() == "refresh":
