@@ -32,12 +32,18 @@ See *processors.py* for more examples.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import TypeAlias
+
 from django.utils.module_loading import import_string
 
 from django_docutils.lib.settings import DJANGO_DOCUTILS_LIB_RST
 
+PluginMetadata: TypeAlias = dict[str, object]
+ProcessedMetadata: TypeAlias = dict[str, str] | PluginMetadata
 
-def process_metadata(metadata: dict[str, str]) -> dict[str, str]:
+
+def process_metadata(metadata: dict[str, str]) -> ProcessedMetadata:
     """Return objects from RST metadata pulled from document source.
 
     This will turn things like string dates into time-zone'd dateutil objects.
@@ -50,14 +56,13 @@ def process_metadata(metadata: dict[str, str]) -> dict[str, str]:
     Returns
     -------
     dict
-        Metadata from rst file.
+        The input dictionary when no processors run, otherwise the dictionary
+        returned by the last processor. Check value types before use.
     """
-    if not DJANGO_DOCUTILS_LIB_RST:
-        return metadata
-
-    if "metadata_processors" in DJANGO_DOCUTILS_LIB_RST:
-        for processor_str in DJANGO_DOCUTILS_LIB_RST["metadata_processors"]:
-            processor_fn = import_string(processor_str)
-            metadata = processor_fn(metadata)
-
-    return metadata
+    result: ProcessedMetadata = metadata
+    for path in DJANGO_DOCUTILS_LIB_RST.get("metadata_processors", []):
+        processor: Callable[[ProcessedMetadata], ProcessedMetadata] = import_string(
+            path
+        )
+        result = processor(result)
+    return result
