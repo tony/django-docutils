@@ -22,7 +22,8 @@ def split_explicit_title(text: str) -> tuple[bool, str, str]:
     """Split role content into title and target, if given (from sphinx)."""
     match = explicit_title_re.match(text)
     if match:
-        return True, match.group(1), match.group(2)
+        title, target = match.groups("")
+        return True, title, target
     return False, text, text
 
 

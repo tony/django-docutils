@@ -41,7 +41,7 @@ class DjangoDocutilsHTMLTranslator(HTMLTranslator):
     def __init__(self, document: nodes.document) -> None:
         HTMLTranslator.__init__(self, document)
 
-    def visit_table(self, node: nodes.Element) -> None:
+    def visit_table(self, node: nodes.table) -> None:
         """Open table."""
         node["classes"].extend(["table"])
         HTMLTranslator.visit_table(self, node)
@@ -87,13 +87,13 @@ class DjangoDocutilsHTMLTranslator(HTMLTranslator):
             atts["class"] += " internal"
 
         try:
-            from django_docutils.favicon.rst.nodes import icon  # type: ignore[import-not-found]
+            icon = import_string("django_docutils.favicon.rst.nodes.icon")
 
             if isinstance(node[0], icon):
                 atts["class"] = ""
         except ImportError:
             pass
-        self.body.append(self.starttag(node, "a", "", **atts))
+        self.body.append(self.starttag(node, "a", "", empty=False, **atts))
 
     def visit_title(self, node: nodes.Element) -> None:
         """Visit docutils title.
@@ -146,10 +146,13 @@ class DjangoDocutilsHTMLTranslator(HTMLTranslator):
 
         for parent_node_class in parent_node_classes:
             if isinstance(node.parent, parent_node_class.parent_node_type):
+                tag, suffix = parent_node_class.args
                 self.body.append(
                     self.starttag(
                         node,
-                        *parent_node_class.args,
+                        tag,
+                        suffix,
+                        empty=False,
                         **parent_node_class.kwargs,
                     ),
                 )
@@ -197,13 +200,15 @@ class DjangoDocutilsHTMLTranslator(HTMLTranslator):
         if len(node.parent) >= 2 and isinstance(node.parent[1], nodes.subtitle):
             atts["CLASS"] = "subtitle"
 
-        self.body.append(self.starttag(node, f"h{h_level}", "", **atts))
+        self.body.append(self.starttag(node, f"h{h_level}", "", empty=False, **atts))
         attrs: dict[str, str] = {}
         if node.hasattr("refid"):
             attrs["class"] = "toc-backref"
             attrs["href"] = "#" + node["refid"]
         if attrs:
-            self.body.append(self.starttag(nodes.reference(), "a", "", **attrs))
+            self.body.append(
+                self.starttag(nodes.reference(), "a", "", empty=False, **attrs)
+            )
             close_tag = f"</a></h{h_level}>\n"
         else:
             close_tag = f"</h{h_level}>\n"
@@ -260,6 +265,9 @@ class DjangoDocutilsWriter(Writer):
         ``settings_overrides`` — are reused so this pass applies the same
         policy as the pre-publish sanitize.
         """
+        if self.document is None:
+            msg = "The writer requires a document before translation."
+            raise ValueError(msg)
         sanitize_doctree(self.document, self.django_docutils_settings)
         Writer.translate(self)
 

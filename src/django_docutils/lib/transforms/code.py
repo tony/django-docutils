@@ -93,7 +93,7 @@ class CodeTransform(Transform):
 
     def apply(self, **kwargs: t.Any) -> None:
         """Apply CodeTransform."""
-        paragraph_nodes = self.document.traverse(nodes.literal)
+        paragraph_nodes = list(self.document.findall(nodes.literal))
 
         for node in paragraph_nodes:
             text = node.astext()
@@ -115,9 +115,9 @@ class CodeTransform(Transform):
 
                 newlexer = DjangoLexer()
             elif re.match(r"^:\w+:", text):  # match :rolename: beginning
-                from pygments.lexers.markup import RstLexer
+                from pygments.lexers import get_lexer_by_name
 
-                newlexer = RstLexer()  # type:ignore
+                newlexer = get_lexer_by_name("rst")
             else:
                 from pygments.lexers import guess_lexer
                 from pygments.lexers.mime import MIMELexer

@@ -36,7 +36,7 @@ class Contents(parts.Contents):
 
         depth = (
             self.startnode.details.get("depth", sys.maxsize)
-            if hasattr(self.startnode, "details")
+            if isinstance(self.startnode, nodes.pending)
             else sys.maxsize
         )
         auto = False
@@ -44,7 +44,7 @@ class Contents(parts.Contents):
         for section in sections:
             title = section[0]
             auto = (
-                title.get("auto") if hasattr(title, "get") else False
+                title.get("auto") if isinstance(title, nodes.Element) else False
             )  # May be set by SectNum.
             entrytext = self.copy_and_filter(title)
             reference = nodes.reference(

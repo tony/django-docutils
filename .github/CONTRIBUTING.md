@@ -51,7 +51,7 @@ $ uv run ruff check . --fix --show-fixes
 Type-check:
 
 ```console
-$ uv run mypy
+$ uv run ty check --error-on-warning
 ```
 
 Test:

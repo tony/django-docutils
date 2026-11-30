@@ -105,7 +105,9 @@ class CodeBlock(Directive):
             # no lexer found - use the text one instead of an exception
             lexer = TextLexer()
         # take an arbitrary option if more than one is given
-        formatter = (self.options and VARIANTS[next(iter(self.options))]) or DEFAULT
+        formatter: Formatter[str] = DEFAULT
+        if self.options:
+            formatter = VARIANTS[next(iter(self.options))] or DEFAULT
         parsed = highlight("\n".join(self.content), lexer, formatter)
         raw_node = nodes.raw("", parsed, format="html")
         raw_node["django_docutils_trusted_raw"] = True

@@ -8,6 +8,7 @@ import pytest
 from django.template import Context, Template
 from docutils import nodes
 from docutils.core import publish_doctree as docutils_publish_doctree
+from docutils.utils import new_document
 
 from django_docutils.lib.publisher import (
     publish_doctree,
@@ -19,7 +20,7 @@ from django_docutils.lib.sanitize import _uri_is_allowed, sanitize_doctree
 from django_docutils.lib.utils import append_html_to_node
 from django_docutils.lib.writers import DjangoDocutilsWriter
 from django_docutils.template import DocutilsTemplates
-from django_docutils.views import DocutilsView
+from django_docutils.views import DocutilsResponse, DocutilsView
 
 if t.TYPE_CHECKING:
     import pathlib
@@ -370,7 +371,8 @@ def test_docutils_view_uses_safe_docutils_defaults(
     home_view = HomeView()
     home_view.setup(request)
     response = home_view.render_to_response()
-    response.render()  # type:ignore[attr-defined]
+    assert isinstance(response, DocutilsResponse)
+    response.render()
 
     assert "DJANGO-DOCUTILS-SECRET" not in response.content.decode("utf-8")
 
@@ -740,7 +742,7 @@ def test_sanitize_doctree_raw_skip_requires_project_opt_in(
 ) -> None:
     """Caller-supplied raw_enabled cannot bypass stripping without the opt-in."""
     settings.DJANGO_DOCUTILS_LIB_RST = rst_settings
-    document = nodes.document("", "")  # type: ignore[arg-type]
+    document = new_document("test")
     document += nodes.raw("", "<script></script>", format="html")
 
     sanitize_doctree(document, {"raw_enabled": True})

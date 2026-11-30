@@ -82,7 +82,7 @@ def publish_parts_from_doctree(
     if writer is not None:
         writer.django_docutils_settings = docutils_settings
 
-    reader = Reader(parser_name="null")  # type:ignore
+    reader = Reader(parser_name="null")
     pub = Publisher(
         reader,
         None,
@@ -124,7 +124,7 @@ def publish_toc_from_doctree(
     # Set up a Contents instance:
     # The Contents transform requires a "pending" startnode and
     # generation options startnode
-    pending = nodes.pending(Contents, rawsource="")  # type:ignore
+    pending = nodes.pending(Contents, rawsource="")
 
     contents_transform = Contents(doctree, pending)
 
@@ -177,7 +177,7 @@ def publish_doctree(
     register_django_docutils_roles()
     docutils_settings = get_docutils_settings(settings_overrides)
 
-    return docutils_publish_doctree(  # type:ignore
+    return docutils_publish_doctree(
         source=force_bytes(source),
         settings_overrides=docutils_settings,
     )
