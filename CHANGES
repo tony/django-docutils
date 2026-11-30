@@ -39,6 +39,14 @@ _Upcoming changes will be written here._
 
 django-docutils now requires Python 3.11 or newer. Python 3.10 reached end of life in October 2026. Django 6.0 and 6.1 still need Python 3.12 or newer, so Python 3.11 stays on Django 5.2. The test matrix now covers Python 3.11 and 3.15.
 
+### Fixes
+
+#### Image loading in HTML (#476)
+
+Images and figures keep their URLs in HTML by default. You can use lazy
+loading for linked images and opt into embedding for trusted content.
+Reusing writer settings across renders preserves your image-loading preference.
+
 ## django-docutils 0.31.1 (2026-08-08)
 
 django-docutils 0.31.1 is a packaging fix. The project links — documentation,
