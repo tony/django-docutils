@@ -8,6 +8,9 @@ import pytest
 from django.template import Context, Template
 from docutils import nodes
 from docutils.core import publish_doctree as docutils_publish_doctree
+from docutils.frontend import get_default_settings
+from docutils.parsers.rst.directives.images import Image
+from docutils.writers.html5_polyglot import Writer as HTML5Writer
 
 from django_docutils.lib.publisher import (
     publish_doctree,
@@ -205,6 +208,107 @@ def _render_config_source(
 def _assert_forbidden_html_absent(html: str | None, forbidden_html: str) -> None:
     assert html is not None
     assert forbidden_html not in html
+
+
+@pytest.mark.parametrize(
+    ("directive", "option", "writer_defaults", "unsafe_opt_in"),
+    [
+        pytest.param("image", "   :loading: embed", {}, False, id="image"),
+        pytest.param("figure", "   :loading: embed", {}, False, id="figure"),
+        pytest.param(
+            "image",
+            "",
+            {"image_loading": "embed"},
+            False,
+            id="writer-default",
+        ),
+        pytest.param(
+            "image",
+            "   :loading: embed",
+            {},
+            True,
+            id="file-insertion-still-disabled",
+        ),
+    ],
+)
+def test_protected_image_embedding_keeps_link(
+    settings: t.Any,
+    directive: str,
+    option: str,
+    writer_defaults: dict[str, object],
+    unsafe_opt_in: bool,
+) -> None:
+    """Render a linked image without asking the writer to resolve a file."""
+    if option and "loading" not in (Image.option_spec or {}):
+        pytest.skip("Docutils before 0.21 has no per-image loading option")
+    # Stop on the diagnostic Docutils emits if it tries to embed this HTTPS URI.
+    settings.DJANGO_DOCUTILS_LIB_RST = {
+        "allow_unsafe_docutils_settings": unsafe_opt_in,
+        "docutils": {"halt_level": 3, **writer_defaults},
+    }
+    uri = "https://example.invalid/logo.png"
+    html = publish_html_from_source(f".. {directive}:: {uri}\n{option}\n")
+
+    assert html is not None
+    assert f'src="{uri}"' in html
+
+
+@pytest.mark.parametrize("loading", ["embed", "legacy-embed", "lazy"])
+def test_image_loading_with_prebuilt_writer_settings(loading: str) -> None:
+    """A supplied HTML5 writer keeps lazy loading and links embedded images."""
+    writer_settings = get_default_settings(HTML5Writer)
+    writer_settings.halt_level = 3
+    if loading == "legacy-embed":
+        del writer_settings.image_loading
+        writer_settings.embed_images = True
+    else:
+        writer_settings.image_loading = loading
+    uri = "https://example.invalid/logo.png"
+    document = publish_doctree(f".. image:: {uri}")
+
+    parts = publish_parts_from_doctree(
+        document,
+        writer=HTML5Writer(),
+        settings=writer_settings,
+    )
+
+    assert f'src="{uri}"' in parts["fragment"]
+    assert ('loading="lazy"' in parts["fragment"]) == (loading == "lazy")
+
+
+def test_trusted_image_embedding_with_reused_settings(
+    settings: t.Any,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A trusted render can embed images after a protected render links them."""
+    writer_settings = get_default_settings(HTML5Writer)
+    writer_settings.image_loading = "embed"
+    uri = "https://example.invalid/logo.svg"
+    protected = publish_parts_from_doctree(
+        publish_doctree(f".. image:: {uri}"),
+        writer=DjangoDocutilsWriter(),
+        settings=writer_settings,
+    )
+    assert f'src="{uri}"' in protected["fragment"]
+
+    settings.DJANGO_DOCUTILS_LIB_RST = {"allow_unsafe_docutils_settings": True}
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "logo.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"/>',
+        encoding="utf-8",
+    )
+    document = publish_doctree(".. image:: logo.svg")
+
+    parts = publish_parts_from_doctree(
+        document,
+        writer=DjangoDocutilsWriter(),
+        settings=writer_settings,
+        settings_overrides={"file_insertion_enabled": True},
+    )
+
+    fragment = parts["fragment"]
+    assert "<svg" in fragment or 'src="data:image/svg+xml;base64,' in fragment
 
 
 @pytest.mark.parametrize(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import typing as t
 
 from django.utils.encoding import force_bytes, force_str
@@ -19,6 +20,8 @@ from .writers import DjangoDocutilsWriter
 
 if t.TYPE_CHECKING:
     from typing import NotRequired, Unpack
+
+    from docutils.frontend import Values
 
 
 def publish_parts_from_doctree(
@@ -45,9 +48,9 @@ def publish_parts_from_doctree(
     writer_name : str
         Writer name used when ``writer`` is not given.
     settings : optional
-        Pre-built docutils settings object. The resolved security settings
-        are written onto it, but configuration files it already read cannot
-        be retroactively undone — prefer ``None``.
+        Pre-built Docutils settings. The publisher applies overrides to a
+        shallow copy. Prefer ``None`` to avoid loading local configuration
+        before the security settings take effect.
     settings_spec : optional
         docutils settings spec passed through to the publisher.
     settings_overrides : mapping, optional
@@ -71,14 +74,12 @@ def publish_parts_from_doctree(
     True
     """
     docutils_settings = get_docutils_settings(settings_overrides)
-    sanitize_doctree(document, docutils_settings)
     if settings is not None:
+        settings = copy.copy(settings)
         for setting, value in docutils_settings.items():
             setattr(settings, setting, value)
 
-    # Reuse the resolved settings for the writer's final sanitize pass so it
-    # applies the same policy as the pre-publish pass above (e.g. a per-call
-    # raw_enabled override under the project opt-in).
+    # Reuse the per-call policy for the writer's final sanitize pass.
     if writer is not None:
         writer.django_docutils_settings = docutils_settings
 
@@ -98,6 +99,9 @@ def publish_parts_from_doctree(
         docutils_settings,
         config_section,
     )
+    # The doctree reader replaces the original settings with these at publish time.
+    document.settings = t.cast("Values", pub.settings)
+    sanitize_doctree(document, docutils_settings)
     pub.set_destination(None, destination_path)
     pub.publish(enable_exit_status=enable_exit_status)
     return pub.writer.parts  # type:ignore
