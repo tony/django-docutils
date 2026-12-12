@@ -47,12 +47,12 @@ pytz = [
 [dependency-groups]
 dev = [
   # Docs
-  "gp-sphinx==0.1.0a39",
-  "sphinx-autodoc-api-style==0.1.0a39",
-  "sphinx-autodoc-docutils==0.1.0a39",
-  "sphinx-autodoc-sphinx==0.1.0a39",
-  "sphinx-ux-autodoc-layout==0.1.0a39",
-  "sphinx-ux-badges==0.1.0a39",
+  "gp-sphinx==0.1.0a40",
+  "sphinx-autodoc-api-style==0.1.0a40",
+  "sphinx-autodoc-docutils==0.1.0a40",
+  "sphinx-autodoc-sphinx==0.1.0a40",
+  "sphinx-ux-autodoc-layout==0.1.0a40",
+  "sphinx-ux-badges==0.1.0a40",
   "gp-libs>=0.0.19",
   "sphinx-autobuild",
   "sphinx-click",
@@ -78,12 +78,12 @@ dev = [
 ]
 
 docs = [
-  "gp-sphinx==0.1.0a39",
-  "sphinx-autodoc-api-style==0.1.0a39",
-  "sphinx-autodoc-docutils==0.1.0a39",
-  "sphinx-autodoc-sphinx==0.1.0a39",
-  "sphinx-ux-autodoc-layout==0.1.0a39",
-  "sphinx-ux-badges==0.1.0a39",
+  "gp-sphinx==0.1.0a40",
+  "sphinx-autodoc-api-style==0.1.0a40",
+  "sphinx-autodoc-docutils==0.1.0a40",
+  "sphinx-autodoc-sphinx==0.1.0a40",
+  "sphinx-ux-autodoc-layout==0.1.0a40",
+  "sphinx-ux-badges==0.1.0a40",
   "gp-libs>=0.0.19",
   "sphinx-autobuild",
   "sphinx-click",
