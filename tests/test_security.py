@@ -254,6 +254,25 @@ def test_protected_image_embedding_keeps_link(
     assert f'src="{uri}"' in html
 
 
+@pytest.mark.parametrize("directive", ["image", "figure"])
+def test_protected_image_embedding_keeps_local_path(
+    tmp_path: pathlib.Path,
+    directive: str,
+) -> None:
+    """Keep the local image path in HTML when the directive requests embedding."""
+    if "loading" not in (Image.option_spec or {}):
+        pytest.skip("Docutils before 0.21 has no per-image loading option")
+    image_path = tmp_path / "logo.png"
+    image_path.write_bytes(b"local image contents")
+    source = f".. {directive}:: {image_path}\n   :loading: embed\n"
+
+    html = publish_html_from_source(source)
+
+    assert html is not None
+    assert f'src="{image_path}"' in html
+    assert "data:" not in html
+
+
 @pytest.mark.parametrize("loading", ["embed", "legacy-embed", "lazy"])
 def test_image_loading_with_prebuilt_writer_settings(loading: str) -> None:
     """A supplied HTML5 writer keeps lazy loading and links embedded images."""
