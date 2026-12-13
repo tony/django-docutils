@@ -21,7 +21,17 @@ from .writers import DjangoDocutilsWriter
 if t.TYPE_CHECKING:
     from typing import NotRequired, Unpack
 
-    from docutils.frontend import Values
+
+class _DoctreePublisher(Publisher):
+    """Sanitize after the doctree reader installs the writer's settings."""
+
+    django_docutils_settings: t.Mapping[str, object]
+
+    def apply_transforms(self) -> None:
+        """Sanitize the document before any transforms run."""
+        assert self.document is not None
+        sanitize_doctree(self.document, self.django_docutils_settings)
+        super().apply_transforms()
 
 
 def publish_parts_from_doctree(
@@ -84,7 +94,7 @@ def publish_parts_from_doctree(
         writer.django_docutils_settings = docutils_settings
 
     reader = Reader(parser_name="null")
-    pub = Publisher(
+    pub = _DoctreePublisher(
         reader,
         None,
         writer,
@@ -92,6 +102,7 @@ def publish_parts_from_doctree(
         destination_class=io.StringOutput,
         settings=settings,
     )
+    pub.django_docutils_settings = docutils_settings
     if not writer and writer_name:
         pub.set_writer(writer_name)
     pub.process_programmatic_settings(
@@ -99,9 +110,6 @@ def publish_parts_from_doctree(
         docutils_settings,
         config_section,
     )
-    # The doctree reader replaces the original settings with these at publish time.
-    document.settings = t.cast("Values", pub.settings)
-    sanitize_doctree(document, docutils_settings)
     pub.set_destination(None, destination_path)
     pub.publish(enable_exit_status=enable_exit_status)
     return pub.writer.parts  # type:ignore

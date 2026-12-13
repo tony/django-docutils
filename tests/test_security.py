@@ -857,10 +857,8 @@ def test_sanitize_doctree_raw_skip_requires_project_opt_in(
 def test_writer_transform_output_is_sanitized(settings: t.Any) -> None:
     """A writer transform cannot smuggle unsafe nodes past the sanitizer.
 
-    Transforms run during ``pub.publish()`` — after the pre-publish sanitize
-    pass — so the writer must sanitize again after transforms. Otherwise a
-    transform that builds nodes from untrusted content emits ``javascript:``
-    links or raw HTML even under locked-down defaults.
+    Transforms can add links or raw HTML after the publisher's first pass.
+    The writer must sanitize those nodes before rendering.
     """
     settings.DJANGO_DOCUTILS_LIB_RST = {
         "transforms": ["sanitize_fixtures.InjectingTransform"],
@@ -943,9 +941,8 @@ def test_meta_refresh_kept_with_unsafe_opt_in(settings: t.Any) -> None:
 def test_per_call_raw_opt_in_kept_through_writer_pass(settings: t.Any) -> None:
     """A per-call raw_enabled override is honored by both sanitize passes.
 
-    With the project opt-in set, ``raw_enabled`` supplied via
-    ``settings_overrides`` must survive the final writer-level sanitize, not
-    only the pre-publish pass.
+    With the project opt-in set, both the publisher and writer must honor
+    ``raw_enabled`` supplied via ``settings_overrides``.
     """
     settings.DJANGO_DOCUTILS_LIB_RST = {"allow_unsafe_docutils_settings": True}
     doctree = publish_doctree("text")
