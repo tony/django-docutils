@@ -59,7 +59,7 @@ def publish_parts_from_doctree(
     destination_path : str, optional
         Destination path handed to the docutils publisher.
     writer : docutils.writers.Writer, optional
-        Writer instance; ``writer_name`` selects one when omitted.
+        Writer instance. Settings overrides apply only to this publication.
     writer_name : str
         Writer name used when ``writer`` is not given.
     settings : optional
@@ -94,10 +94,6 @@ def publish_parts_from_doctree(
         for setting, value in docutils_settings.items():
             setattr(settings, setting, value)
 
-    # Reuse the per-call policy for the writer's final sanitize pass.
-    if writer is not None:
-        writer.django_docutils_settings = docutils_settings
-
     reader = Reader(parser_name="null")
     pub = _DoctreePublisher(
         reader,
@@ -116,8 +112,19 @@ def publish_parts_from_doctree(
         config_section,
     )
     pub.set_destination(None, destination_path)
-    pub.restore_images = ExitStack()
-    with pub.restore_images:
+    with ExitStack() as restore:
+        pub.restore_images = restore
+        if writer is not None:
+            if hasattr(writer, "django_docutils_settings"):
+                restore.callback(
+                    setattr,
+                    writer,
+                    "django_docutils_settings",
+                    writer.django_docutils_settings,
+                )
+            else:
+                restore.callback(delattr, writer, "django_docutils_settings")
+            writer.django_docutils_settings = docutils_settings
         pub.publish(enable_exit_status=enable_exit_status)
     return pub.writer.parts  # type:ignore
 
