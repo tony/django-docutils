@@ -322,22 +322,55 @@ def test_standalone_writer_preserves_image_settings(
     assert getattr(writer_settings, setting) == value
 
 
-@pytest.mark.parametrize("preference", ["writer", "image"])
-def test_trusted_image_embedding_with_reused_doctree(
-    settings: t.Any,
+@pytest.fixture
+def svg_source(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
-    preference: str,
-) -> None:
-    """Reusing a doctree preserves both writer and per-image preferences."""
-    settings.DJANGO_DOCUTILS_LIB_RST = {"allow_unsafe_docutils_settings": True}
+) -> str:
+    """Return an image directive with a local SVG in the working directory."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "logo.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg"/>',
         encoding="utf-8",
     )
+    return ".. image:: logo.svg"
+
+
+def test_standalone_render_after_writer_reuse(
+    settings: t.Any,
+    svg_source: str,
+) -> None:
+    """A standalone render uses project settings after a per-call override."""
+    settings.DJANGO_DOCUTILS_LIB_RST = {
+        "allow_unsafe_docutils_settings": True,
+        "docutils": {"file_insertion_enabled": True},
+    }
+    writer = DjangoDocutilsWriter()
+    publish_parts_from_doctree(
+        publish_doctree("Plain text"),
+        writer=writer,
+        settings_overrides={"file_insertion_enabled": False},
+    )
+    parts = publish_parts(
+        svg_source,
+        writer=writer,
+        settings_overrides={"file_insertion_enabled": True, "image_loading": "embed"},
+    )
+
+    fragment = parts["fragment"]
+    assert "<svg" in fragment or 'src="data:image/svg+xml;base64,' in fragment
+
+
+@pytest.mark.parametrize("preference", ["writer", "image"])
+def test_trusted_image_embedding_with_reused_doctree(
+    settings: t.Any,
+    svg_source: str,
+    preference: str,
+) -> None:
+    """Reusing a doctree preserves both writer and per-image preferences."""
+    settings.DJANGO_DOCUTILS_LIB_RST = {"allow_unsafe_docutils_settings": True}
     writer_settings = get_default_settings(HTML5Writer)
-    source = ".. image:: logo.svg"
+    source = svg_source
     if preference == "writer":
         writer_settings.image_loading = "embed"
     else:
