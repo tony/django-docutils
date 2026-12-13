@@ -257,19 +257,20 @@ def test_protected_image_embedding_keeps_link(
 @pytest.mark.parametrize("directive", ["image", "figure"])
 def test_protected_image_embedding_keeps_local_path(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
     directive: str,
 ) -> None:
     """Keep the local image path in HTML when the directive requests embedding."""
     if "loading" not in (Image.option_spec or {}):
         pytest.skip("Docutils before 0.21 has no per-image loading option")
-    image_path = tmp_path / "logo.png"
-    image_path.write_bytes(b"local image contents")
-    source = f".. {directive}:: {image_path}\n   :loading: embed\n"
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "logo.png").write_bytes(b"local image contents")
+    source = f".. {directive}:: logo.png\n   :loading: embed\n"
 
     html = publish_html_from_source(source)
 
     assert html is not None
-    assert f'src="{image_path}"' in html
+    assert 'src="logo.png"' in html
     assert "data:" not in html
 
 
