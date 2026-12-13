@@ -126,7 +126,7 @@ def _sanitize_doctree(
     docutils_settings: t.Mapping[str, object] | None,
     restore: ExitStack | None,
 ) -> None:
-    """Restore per-image preferences after publication, if requested."""
+    """Limit image-loading changes to publication when given an exit stack."""
     settings = (
         dict(docutils_settings)
         if docutils_settings is not None
@@ -166,8 +166,14 @@ def _sanitize_doctree(
             # Docutils can attach the caller's settings directly to the document.
             document.settings = copy.copy(document.settings)
         if embed:
+            if restore is not None:
+                restore.callback(setattr, document.settings, "image_loading", "embed")
             document.settings.image_loading = "link"
         if legacy_embed:
+            if restore is not None:
+                restore.callback(
+                    setattr, document.settings, "embed_images", legacy_embed
+                )
             document.settings.embed_images = None
 
     for image in list(document.findall(nodes.image)):
