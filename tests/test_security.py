@@ -297,6 +297,11 @@ def test_image_loading_with_prebuilt_writer_settings(loading: str) -> None:
 
     assert f'src="{uri}"' in parts["fragment"]
     assert ('loading="lazy"' in parts["fragment"]) == (loading == "lazy")
+    for preferences in (writer_settings, document.settings):
+        if loading == "legacy-embed":
+            assert preferences.embed_images is True
+        else:
+            assert preferences.image_loading == loading
 
 
 @pytest.mark.parametrize(
@@ -352,7 +357,7 @@ def test_trusted_image_embedding_with_reused_doctree(
     parts = publish_parts_from_doctree(
         document,
         writer=DjangoDocutilsWriter(),
-        settings=writer_settings,
+        settings=document.settings,
         settings_overrides={"file_insertion_enabled": True},
     )
 
