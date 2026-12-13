@@ -7,9 +7,11 @@ import typing as t
 import pytest
 from django.template import Context, Template
 from docutils import nodes
-from docutils.core import publish_doctree as docutils_publish_doctree
+from docutils.core import publish_doctree as docutils_publish_doctree, publish_parts
 from docutils.frontend import get_default_settings
+from docutils.parsers.rst import Parser
 from docutils.parsers.rst.directives.images import Image
+from docutils.readers.standalone import Reader
 from docutils.utils import new_document
 from docutils.writers.html5_polyglot import Writer as HTML5Writer
 
@@ -295,6 +297,24 @@ def test_image_loading_with_prebuilt_writer_settings(loading: str) -> None:
 
     assert f'src="{uri}"' in parts["fragment"]
     assert ('loading="lazy"' in parts["fragment"]) == (loading == "lazy")
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("image_loading", "embed"), ("embed_images", True)],
+)
+def test_standalone_writer_preserves_image_settings(
+    setting: str,
+    value: str | bool,
+) -> None:
+    """Publishing directly through Docutils leaves caller preferences intact."""
+    writer_settings = get_default_settings(Reader, Parser, DjangoDocutilsWriter)
+    writer_settings.file_insertion_enabled = False
+    setattr(writer_settings, setting, value)
+
+    publish_parts("Plain text", writer=DjangoDocutilsWriter(), settings=writer_settings)
+
+    assert getattr(writer_settings, setting) == value
 
 
 def test_trusted_image_embedding_with_reused_settings(

@@ -8,6 +8,7 @@ pipeline; :func:`sanitize_doctree` is the reusable entry point.
 
 from __future__ import annotations
 
+import copy
 import typing as t
 import urllib.parse
 
@@ -149,10 +150,14 @@ def sanitize_doctree(
         and getattr(document.settings, "file_insertion_enabled", False)
     )
     if not allow_embedding:
-        # Docutils accepts both writer-wide defaults and a per-image override.
-        if getattr(document.settings, "image_loading", None) == "embed":
+        embed = getattr(document.settings, "image_loading", None) == "embed"
+        legacy_embed = getattr(document.settings, "embed_images", None)
+        if embed or legacy_embed:
+            # Docutils can attach the caller's settings directly to the document.
+            document.settings = copy.copy(document.settings)
+        if embed:
             document.settings.image_loading = "link"
-        if getattr(document.settings, "embed_images", None):
+        if legacy_embed:
             document.settings.embed_images = None
 
     for image in list(document.findall(nodes.image)):
