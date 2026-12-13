@@ -276,6 +276,17 @@ def test_protected_image_embedding_keeps_local_path(
     assert "data:" not in html
 
 
+@pytest.mark.parametrize("writer_name", ["pseudoxml", "xml"])
+def test_xml_preserves_image_loading(writer_name: str) -> None:
+    """Serialize the image directive's loading preference in the doctree."""
+    document = publish_doctree("Illustration")
+    document += nodes.image(uri="logo.svg", loading="embed")
+
+    parts = publish_parts_from_doctree(document, writer_name=writer_name)
+
+    assert 'loading="embed"' in parts["whole"]
+
+
 @pytest.mark.parametrize("loading", ["embed", "legacy-embed", "lazy"])
 def test_image_loading_with_prebuilt_writer_settings(loading: str) -> None:
     """A supplied HTML5 writer keeps lazy loading and links embedded images."""
