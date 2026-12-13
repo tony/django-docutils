@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import typing as t
+from contextlib import ExitStack
 
 from django.conf import settings
 from django.utils.module_loading import import_string
@@ -10,7 +11,7 @@ from docutils import nodes
 from docutils.transforms import Transform
 from docutils.writers.html5_polyglot import HTMLTranslator, Writer
 
-from .sanitize import sanitize_doctree
+from .sanitize import _sanitize_doctree
 from .settings import DJANGO_DOCUTILS_LIB_RST
 
 
@@ -244,7 +245,7 @@ class DjangoDocutilsWriter(Writer):
 
     #: Settings resolved for the current render, set by
     #: :func:`~django_docutils.lib.publisher.publish_parts_from_doctree` so the
-    #: final sanitize pass applies the same policy as the pre-publish pass.
+    #: writer applies the same policy as the publisher did before transforms.
     django_docutils_settings: t.Mapping[str, object] | None = None
 
     def __init__(self) -> None:
@@ -261,15 +262,15 @@ class DjangoDocutilsWriter(Writer):
         sanitizing here guarantees the pass runs after writer transforms
         (including those configured via ``DJANGO_DOCUTILS_LIB_RST``). A
         transform cannot inject raw nodes or unsafe URIs that survive to the
-        output. The settings resolved for this render — including per-call
-        ``settings_overrides`` — are reused so this pass applies the same
-        policy as the pre-publish sanitize.
+        output. Both passes use the same settings for this render, including
+        per-call ``settings_overrides``.
         """
         if self.document is None:
             msg = "The writer requires a document before translation."
             raise ValueError(msg)
-        sanitize_doctree(self.document, self.django_docutils_settings)
-        Writer.translate(self)
+        with ExitStack() as restore:
+            _sanitize_doctree(self.document, self.django_docutils_settings, restore)
+            Writer.translate(self)
 
     def get_transforms(self) -> list[type[Transform]]:
         """Return transformed required by DjangoDocutilsWriter.

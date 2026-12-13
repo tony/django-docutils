@@ -2,23 +2,46 @@
 
 from __future__ import annotations
 
+import copy
 import typing as t
+from contextlib import ExitStack
 
 from django.utils.encoding import force_bytes, force_str
 from django.utils.safestring import mark_safe
 from docutils import io, nodes
 from docutils.core import Publisher, publish_doctree as docutils_publish_doctree
 from docutils.readers.doctree import Reader
+from docutils.writers import docutils_xml, pseudoxml
 
 from .directives.registry import register_django_docutils_directives
 from .roles.registry import register_django_docutils_roles
-from .sanitize import sanitize_doctree
+from .sanitize import _sanitize_doctree
 from .settings import get_docutils_settings
 from .transforms.toc import Contents
 from .writers import DjangoDocutilsWriter
 
 if t.TYPE_CHECKING:
     from typing import NotRequired, Unpack
+
+
+class _DoctreePublisher(Publisher):
+    """Sanitize after the doctree reader installs the writer's settings."""
+
+    django_docutils_settings: t.Mapping[str, object]
+    restore_images: ExitStack
+
+    def apply_transforms(self) -> None:
+        """Sanitize the document before any transforms run."""
+        assert self.document is not None
+        # Subclasses can render images even when their base only serializes them.
+        serializers = (pseudoxml.Writer, docutils_xml.Writer)
+        _sanitize_doctree(
+            self.document,
+            self.django_docutils_settings,
+            self.restore_images,
+            render_images=type(self.writer) not in serializers,
+        )
+        super().apply_transforms()
 
 
 def publish_parts_from_doctree(
@@ -37,17 +60,18 @@ def publish_parts_from_doctree(
     Parameters
     ----------
     document : docutils.nodes.document
-        Doctree to sanitize and render.
+        Doctree to sanitize and render. Per-image loading preferences survive
+        publication.
     destination_path : str, optional
         Destination path handed to the docutils publisher.
     writer : docutils.writers.Writer, optional
-        Writer instance; ``writer_name`` selects one when omitted.
+        Writer instance. Settings overrides apply only to this publication.
     writer_name : str
         Writer name used when ``writer`` is not given.
     settings : optional
-        Pre-built docutils settings object. The resolved security settings
-        are written onto it, but configuration files it already read cannot
-        be retroactively undone — prefer ``None``.
+        Pre-built Docutils settings. The publisher applies overrides to a
+        shallow copy. Prefer ``None`` to avoid loading local configuration
+        before the security settings take effect.
     settings_spec : optional
         docutils settings spec passed through to the publisher.
     settings_overrides : mapping, optional
@@ -71,19 +95,13 @@ def publish_parts_from_doctree(
     True
     """
     docutils_settings = get_docutils_settings(settings_overrides)
-    sanitize_doctree(document, docutils_settings)
     if settings is not None:
+        settings = copy.copy(settings)
         for setting, value in docutils_settings.items():
             setattr(settings, setting, value)
 
-    # Reuse the resolved settings for the writer's final sanitize pass so it
-    # applies the same policy as the pre-publish pass above (e.g. a per-call
-    # raw_enabled override under the project opt-in).
-    if writer is not None:
-        writer.django_docutils_settings = docutils_settings
-
     reader = Reader(parser_name="null")
-    pub = Publisher(
+    pub = _DoctreePublisher(
         reader,
         None,
         writer,
@@ -91,6 +109,7 @@ def publish_parts_from_doctree(
         destination_class=io.StringOutput,
         settings=settings,
     )
+    pub.django_docutils_settings = docutils_settings
     if not writer and writer_name:
         pub.set_writer(writer_name)
     pub.process_programmatic_settings(
@@ -99,7 +118,20 @@ def publish_parts_from_doctree(
         config_section,
     )
     pub.set_destination(None, destination_path)
-    pub.publish(enable_exit_status=enable_exit_status)
+    with ExitStack() as restore:
+        pub.restore_images = restore
+        if writer is not None:
+            if hasattr(writer, "django_docutils_settings"):
+                restore.callback(
+                    setattr,
+                    writer,
+                    "django_docutils_settings",
+                    writer.django_docutils_settings,
+                )
+            else:
+                restore.callback(delattr, writer, "django_docutils_settings")
+            writer.django_docutils_settings = docutils_settings
+        pub.publish(enable_exit_status=enable_exit_status)
     return pub.writer.parts  # type:ignore
 
 
