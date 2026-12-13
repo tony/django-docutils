@@ -125,6 +125,8 @@ def _sanitize_doctree(
     document: nodes.document,
     docutils_settings: t.Mapping[str, object] | None,
     restore: ExitStack | None,
+    *,
+    render_images: bool = True,
 ) -> None:
     """Limit image-loading changes to publication when given an exit stack."""
     settings = (
@@ -154,12 +156,12 @@ def _sanitize_doctree(
         if isinstance(refuri, str) and not _uri_is_allowed(refuri, allowed_uri_schemes):
             del target["refuri"]
 
-    allow_embedding = (
+    link_instead_of_embed = render_images and not (
         unsafe_allowed
         and settings.get("file_insertion_enabled") is True
         and getattr(document.settings, "file_insertion_enabled", False)
     )
-    if not allow_embedding:
+    if link_instead_of_embed:
         embed = getattr(document.settings, "image_loading", None) == "embed"
         legacy_embed = getattr(document.settings, "embed_images", None)
         if embed or legacy_embed:
@@ -180,7 +182,7 @@ def _sanitize_doctree(
         uri = image.get("uri")
         if isinstance(uri, str) and not _uri_is_allowed(uri, allowed_uri_schemes):
             _remove_node(image)
-        elif not allow_embedding and image.get("loading") == "embed":
+        elif link_instead_of_embed and image.get("loading") == "embed":
             if restore is not None:
                 restore.callback(image.__setitem__, "loading", "embed")
             image["loading"] = "link"

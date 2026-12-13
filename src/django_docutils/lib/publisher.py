@@ -11,6 +11,7 @@ from django.utils.safestring import mark_safe
 from docutils import io, nodes
 from docutils.core import Publisher, publish_doctree as docutils_publish_doctree
 from docutils.readers.doctree import Reader
+from docutils.writers import docutils_xml, pseudoxml
 
 from .directives.registry import register_django_docutils_directives
 from .roles.registry import register_django_docutils_roles
@@ -32,8 +33,13 @@ class _DoctreePublisher(Publisher):
     def apply_transforms(self) -> None:
         """Sanitize the document before any transforms run."""
         assert self.document is not None
+        # Subclasses can render images even when their base only serializes them.
+        serializers = (pseudoxml.Writer, docutils_xml.Writer)
         _sanitize_doctree(
-            self.document, self.django_docutils_settings, self.restore_images
+            self.document,
+            self.django_docutils_settings,
+            self.restore_images,
+            render_images=type(self.writer) not in serializers,
         )
         super().apply_transforms()
 
