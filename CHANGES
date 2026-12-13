@@ -45,9 +45,9 @@ django-docutils now requires Python 3.11 or newer. Python 3.10 reached end of li
 
 #### Image loading in HTML (#476)
 
-Images and figures keep their URLs in HTML by default. You can use lazy
-loading for linked images and opt into embedding for trusted content.
-Reusing writer settings across renders preserves your image-loading preference.
+Images and figures keep their URLs in HTML by default. HTML5 writers preserve
+lazy loading for linked images. You can opt into embedding for trusted content.
+Reusing a doctree or writer settings preserves your image-loading preferences.
 
 ## django-docutils 0.31.1 (2026-08-08)
 

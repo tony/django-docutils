@@ -40,7 +40,13 @@ regardless of URL scheme.
 
 With file insertion disabled, django-docutils keeps the image URL in the HTML
 when an [image or figure] requests embedding or the project sets
-`image_loading` to `embed`. Lazy-loaded images keep `loading="lazy"`.
+`image_loading` to `embed`.
+
+The {ref}`template tag <template_tag>` and
+{func}`~django_docutils.lib.publisher.publish_html_from_source` use the HTML5
+writer, which renders `:loading: lazy` as `loading="lazy"`. The
+{class}`~django_docutils.template.DocutilsTemplates` backend uses the writer
+Docutils selects for `html`. The HTML4 writer omits the `loading` attribute.
 
 [image or figure]: https://docutils.sourceforge.io/docs/ref/rst/directives.html#images
 
