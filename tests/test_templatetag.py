@@ -44,6 +44,22 @@ def test_templatetag(settings: t.Any) -> None:
     assert template.render(Context({"content": DEFAULT_RST})) == DEFAULT_EXPECTED
 
 
+def test_video_fallback_link() -> None:
+    """Keep ampersands in the video URL and its link text."""
+    content = """\
+.. image:: https://media.example.org/rock&roll.mp4
+   :alt: Rock & Roll
+   :class: controls
+"""
+    template = Template("{% load django_docutils %}{% rst content %}")
+    html = template.render(Context({"content": content}))
+
+    url = "https://media.example.org/rock&amp;roll.mp4"
+    assert 'controls="controls"' in html
+    assert f'src="{url}"' in html
+    assert f'<a href="{url}">Rock &amp; Roll</a>' in html
+
+
 def test_templatetag_show_title(settings: t.Any) -> None:
     """Asserts rst template via variable that preserves title."""
     template = Template(
