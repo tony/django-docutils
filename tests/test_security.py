@@ -317,29 +317,37 @@ def test_standalone_writer_preserves_image_settings(
     assert getattr(writer_settings, setting) == value
 
 
-def test_trusted_image_embedding_with_reused_settings(
+@pytest.mark.parametrize("preference", ["writer", "image"])
+def test_trusted_image_embedding_with_reused_doctree(
     settings: t.Any,
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
+    preference: str,
 ) -> None:
-    """A trusted render can embed images after a protected render links them."""
-    writer_settings = get_default_settings(HTML5Writer)
-    writer_settings.image_loading = "embed"
-    uri = "https://example.invalid/logo.svg"
-    protected = publish_parts_from_doctree(
-        publish_doctree(f".. image:: {uri}"),
-        writer=DjangoDocutilsWriter(),
-        settings=writer_settings,
-    )
-    assert f'src="{uri}"' in protected["fragment"]
-
+    """Reusing a doctree preserves both writer and per-image preferences."""
     settings.DJANGO_DOCUTILS_LIB_RST = {"allow_unsafe_docutils_settings": True}
     monkeypatch.chdir(tmp_path)
     (tmp_path / "logo.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg"/>',
         encoding="utf-8",
     )
-    document = publish_doctree(".. image:: logo.svg")
+    writer_settings = get_default_settings(HTML5Writer)
+    source = ".. image:: logo.svg"
+    if preference == "writer":
+        writer_settings.image_loading = "embed"
+    else:
+        if "loading" not in (Image.option_spec or {}):
+            pytest.skip("Docutils before 0.21 has no per-image loading option")
+        source += "\n   :loading: embed"
+    document = publish_doctree(source)
+
+    protected = publish_parts_from_doctree(
+        document,
+        writer=DjangoDocutilsWriter(),
+        settings=writer_settings,
+        settings_overrides={"file_insertion_enabled": False},
+    )
+    assert 'src="logo.svg"' in protected["fragment"]
 
     parts = publish_parts_from_doctree(
         document,
