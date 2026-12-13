@@ -111,11 +111,8 @@ class DjangoDocutilsHTMLTranslator(HTMLTranslator):
         """
         close_tag: str | None = "</p>\n"
 
-        # add backlinks to refid (toc header backlinks)
-        # This assures headers link to themselves, so users can copy a link
-        # to the anchor, rather than docutils default behavior of linking back
-        # to the doc
-        if isinstance(node.parent, nodes.section):
+        # Link headings to their own section instead of the table of contents.
+        if isinstance(node.parent, nodes.section) and node.parent["ids"]:
             node["refid"] = node.parent["ids"][0]
 
         # specific cases we don't use h{1-6} tags for
