@@ -41,6 +41,13 @@ The return type of `process_metadata()` now covers third-party processors that r
 
 django-docutils now requires Python 3.11 or newer. Python 3.10 reached end of life in October 2026. Django 6.0 and 6.1 still need Python 3.12 or newer, so Python 3.11 stays on Django 5.2. The test matrix now covers Python 3.11 and 3.15.
 
+### Fixes
+
+#### Section headings in HTML (#477)
+
+Sections without an ID now render with a plain heading. Headings for sections
+with an ID keep their links.
+
 ## django-docutils 0.31.1 (2026-08-08)
 
 django-docutils 0.31.1 is a packaging fix. The project links — documentation,
