@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import typing as t
 import urllib.parse
+from contextlib import ExitStack
 
 from docutils import nodes
 from docutils.transforms import Transform
@@ -117,6 +118,15 @@ def sanitize_doctree(
     >>> len(document.children)
     0
     """
+    _sanitize_doctree(document, docutils_settings, restore=None)
+
+
+def _sanitize_doctree(
+    document: nodes.document,
+    docutils_settings: t.Mapping[str, object] | None,
+    restore: ExitStack | None,
+) -> None:
+    """Restore per-image preferences after publication, if requested."""
     settings = (
         dict(docutils_settings)
         if docutils_settings is not None
@@ -165,6 +175,8 @@ def sanitize_doctree(
         if isinstance(uri, str) and not _uri_is_allowed(uri, allowed_uri_schemes):
             _remove_node(image)
         elif not allow_embedding and image.get("loading") == "embed":
+            if restore is not None:
+                restore.callback(image.__setitem__, "loading", "embed")
             image["loading"] = "link"
 
     # ``.. meta:: :http-equiv=refresh:`` emits a ``<meta>`` into the head

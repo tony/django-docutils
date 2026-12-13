@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import typing as t
+from contextlib import ExitStack
 
 from django.conf import settings
 from django.utils.module_loading import import_string
@@ -10,7 +11,7 @@ from docutils import nodes
 from docutils.transforms import Transform
 from docutils.writers.html5_polyglot import HTMLTranslator, Writer
 
-from .sanitize import sanitize_doctree
+from .sanitize import _sanitize_doctree
 from .settings import DJANGO_DOCUTILS_LIB_RST
 
 
@@ -267,8 +268,9 @@ class DjangoDocutilsWriter(Writer):
         if self.document is None:
             msg = "The writer requires a document before translation."
             raise ValueError(msg)
-        sanitize_doctree(self.document, self.django_docutils_settings)
-        Writer.translate(self)
+        with ExitStack() as restore:
+            _sanitize_doctree(self.document, self.django_docutils_settings, restore)
+            Writer.translate(self)
 
     def get_transforms(self) -> list[type[Transform]]:
         """Return transformed required by DjangoDocutilsWriter.

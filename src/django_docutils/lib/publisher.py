@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import typing as t
+from contextlib import ExitStack
 
 from django.utils.encoding import force_bytes, force_str
 from django.utils.safestring import mark_safe
@@ -13,7 +14,7 @@ from docutils.readers.doctree import Reader
 
 from .directives.registry import register_django_docutils_directives
 from .roles.registry import register_django_docutils_roles
-from .sanitize import sanitize_doctree
+from .sanitize import _sanitize_doctree
 from .settings import get_docutils_settings
 from .transforms.toc import Contents
 from .writers import DjangoDocutilsWriter
@@ -26,11 +27,14 @@ class _DoctreePublisher(Publisher):
     """Sanitize after the doctree reader installs the writer's settings."""
 
     django_docutils_settings: t.Mapping[str, object]
+    restore_images: ExitStack
 
     def apply_transforms(self) -> None:
         """Sanitize the document before any transforms run."""
         assert self.document is not None
-        sanitize_doctree(self.document, self.django_docutils_settings)
+        _sanitize_doctree(
+            self.document, self.django_docutils_settings, self.restore_images
+        )
         super().apply_transforms()
 
 
@@ -50,7 +54,8 @@ def publish_parts_from_doctree(
     Parameters
     ----------
     document : docutils.nodes.document
-        Doctree to sanitize and render.
+        Doctree to sanitize and render. Per-image loading preferences survive
+        publication.
     destination_path : str, optional
         Destination path handed to the docutils publisher.
     writer : docutils.writers.Writer, optional
@@ -111,7 +116,9 @@ def publish_parts_from_doctree(
         config_section,
     )
     pub.set_destination(None, destination_path)
-    pub.publish(enable_exit_status=enable_exit_status)
+    pub.restore_images = ExitStack()
+    with pub.restore_images:
+        pub.publish(enable_exit_status=enable_exit_status)
     return pub.writer.parts  # type:ignore
 
 
