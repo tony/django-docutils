@@ -8,8 +8,10 @@ pipeline; :func:`sanitize_doctree` is the reusable entry point.
 
 from __future__ import annotations
 
+import copy
 import typing as t
 import urllib.parse
+from contextlib import ExitStack
 
 from docutils import nodes
 from docutils.transforms import Transform
@@ -116,6 +118,17 @@ def sanitize_doctree(
     >>> len(document.children)
     0
     """
+    _sanitize_doctree(document, docutils_settings, restore=None)
+
+
+def _sanitize_doctree(
+    document: nodes.document,
+    docutils_settings: t.Mapping[str, object] | None,
+    restore: ExitStack | None,
+    *,
+    render_images: bool = True,
+) -> None:
+    """Limit image-loading changes to publication when given an exit stack."""
     settings = (
         dict(docutils_settings)
         if docutils_settings is not None
@@ -123,9 +136,8 @@ def sanitize_doctree(
     )
     allowed_uri_schemes = get_allowed_uri_schemes()
 
-    raw_skip_allowed = (
-        settings.get("raw_enabled") is True and unsafe_docutils_settings_allowed()
-    )
+    unsafe_allowed = unsafe_docutils_settings_allowed()
+    raw_skip_allowed = settings.get("raw_enabled") is True and unsafe_allowed
     if not raw_skip_allowed:
         for raw_node in list(document.findall(nodes.raw)):
             if raw_node.get("django_docutils_trusted_raw") is not True:
@@ -144,16 +156,42 @@ def sanitize_doctree(
         if isinstance(refuri, str) and not _uri_is_allowed(refuri, allowed_uri_schemes):
             del target["refuri"]
 
+    link_instead_of_embed = render_images and not (
+        unsafe_allowed
+        and settings.get("file_insertion_enabled") is True
+        and getattr(document.settings, "file_insertion_enabled", False)
+    )
+    if link_instead_of_embed:
+        embed = getattr(document.settings, "image_loading", None) == "embed"
+        legacy_embed = getattr(document.settings, "embed_images", None)
+        if embed or legacy_embed:
+            # Docutils can attach the caller's settings directly to the document.
+            document.settings = copy.copy(document.settings)
+        if embed:
+            if restore is not None:
+                restore.callback(setattr, document.settings, "image_loading", "embed")
+            document.settings.image_loading = "link"
+        if legacy_embed:
+            if restore is not None:
+                restore.callback(
+                    setattr, document.settings, "embed_images", legacy_embed
+                )
+            document.settings.embed_images = None
+
     for image in list(document.findall(nodes.image)):
         uri = image.get("uri")
         if isinstance(uri, str) and not _uri_is_allowed(uri, allowed_uri_schemes):
             _remove_node(image)
+        elif link_instead_of_embed and image.get("loading") == "embed":
+            if restore is not None:
+                restore.callback(image.__setitem__, "loading", "embed")
+            image["loading"] = "link"
 
     # ``.. meta:: :http-equiv=refresh:`` emits a ``<meta>`` into the head
     # parts, outside the reference/target/image URI policy. A refresh forces
     # navigation regardless of scheme — a refresh to an allow-listed host is
     # still hostile — so the node is removed, not scheme-validated.
-    if not unsafe_docutils_settings_allowed():
+    if not unsafe_allowed:
         for meta_node in list(document.findall(nodes.meta)):
             http_equiv = meta_node.get("http-equiv")
             if isinstance(http_equiv, str) and http_equiv.lower() == "refresh":
