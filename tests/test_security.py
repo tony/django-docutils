@@ -7,8 +7,13 @@ import typing as t
 import pytest
 from django.template import Context, Template
 from docutils import nodes
-from docutils.core import publish_doctree as docutils_publish_doctree
+from docutils.core import publish_doctree as docutils_publish_doctree, publish_parts
+from docutils.frontend import get_default_settings
+from docutils.parsers.rst import Parser
+from docutils.parsers.rst.directives.images import Image
+from docutils.readers.standalone import Reader
 from docutils.utils import new_document
+from docutils.writers.html5_polyglot import Writer as HTML5Writer
 
 from django_docutils.lib.publisher import (
     publish_doctree,
@@ -206,6 +211,202 @@ def _render_config_source(
 def _assert_forbidden_html_absent(html: str | None, forbidden_html: str) -> None:
     assert html is not None
     assert forbidden_html not in html
+
+
+@pytest.mark.parametrize(
+    ("directive", "option", "writer_defaults", "unsafe_opt_in"),
+    [
+        pytest.param("image", "   :loading: embed", {}, False, id="image"),
+        pytest.param("figure", "   :loading: embed", {}, False, id="figure"),
+        pytest.param(
+            "image",
+            "",
+            {"image_loading": "embed"},
+            False,
+            id="writer-default",
+        ),
+        pytest.param(
+            "image",
+            "   :loading: embed",
+            {},
+            True,
+            id="file-insertion-still-disabled",
+        ),
+    ],
+)
+def test_protected_image_embedding_keeps_link(
+    settings: t.Any,
+    directive: str,
+    option: str,
+    writer_defaults: dict[str, object],
+    unsafe_opt_in: bool,
+) -> None:
+    """Render a linked image without asking the writer to resolve a file."""
+    if option and "loading" not in (Image.option_spec or {}):
+        pytest.skip("Docutils before 0.21 has no per-image loading option")
+    # Stop on the diagnostic Docutils emits if it tries to embed this HTTPS URI.
+    settings.DJANGO_DOCUTILS_LIB_RST = {
+        "allow_unsafe_docutils_settings": unsafe_opt_in,
+        "docutils": {"halt_level": 3, **writer_defaults},
+    }
+    uri = "https://example.invalid/logo.png"
+    html = publish_html_from_source(f".. {directive}:: {uri}\n{option}\n")
+
+    assert html is not None
+    assert f'src="{uri}"' in html
+
+
+@pytest.mark.parametrize("directive", ["image", "figure"])
+def test_protected_image_embedding_keeps_local_path(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    directive: str,
+) -> None:
+    """Keep the local image path in HTML when the directive requests embedding."""
+    if "loading" not in (Image.option_spec or {}):
+        pytest.skip("Docutils before 0.21 has no per-image loading option")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "logo.png").write_bytes(b"local image contents")
+    source = f".. {directive}:: logo.png\n   :loading: embed\n"
+
+    html = publish_html_from_source(source)
+
+    assert html is not None
+    assert 'src="logo.png"' in html
+    assert "data:" not in html
+
+
+@pytest.mark.parametrize("writer_name", ["pseudoxml", "xml"])
+def test_xml_preserves_image_loading(writer_name: str) -> None:
+    """Serialize the image directive's loading preference in the doctree."""
+    document = publish_doctree("Illustration")
+    document += nodes.image(uri="logo.svg", loading="embed")
+
+    parts = publish_parts_from_doctree(document, writer_name=writer_name)
+
+    assert 'loading="embed"' in parts["whole"]
+
+
+@pytest.mark.parametrize("loading", ["embed", "legacy-embed", "lazy"])
+def test_image_loading_with_prebuilt_writer_settings(loading: str) -> None:
+    """A supplied HTML5 writer keeps lazy loading and links embedded images."""
+    writer_settings = get_default_settings(HTML5Writer)
+    writer_settings.halt_level = 3
+    if loading == "legacy-embed":
+        del writer_settings.image_loading
+        writer_settings.embed_images = True
+    else:
+        writer_settings.image_loading = loading
+    uri = "https://example.invalid/logo.png"
+    document = publish_doctree(f".. image:: {uri}")
+
+    parts = publish_parts_from_doctree(
+        document,
+        writer=HTML5Writer(),
+        settings=writer_settings,
+    )
+
+    assert f'src="{uri}"' in parts["fragment"]
+    assert ('loading="lazy"' in parts["fragment"]) == (loading == "lazy")
+    for preferences in (writer_settings, document.settings):
+        if loading == "legacy-embed":
+            assert preferences.embed_images is True
+        else:
+            assert preferences.image_loading == loading
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("image_loading", "embed"), ("embed_images", True)],
+)
+def test_standalone_writer_preserves_image_settings(
+    setting: str,
+    value: str | bool,
+) -> None:
+    """Publishing directly through Docutils leaves caller preferences intact."""
+    writer_settings = get_default_settings(Reader, Parser, DjangoDocutilsWriter)
+    writer_settings.file_insertion_enabled = False
+    setattr(writer_settings, setting, value)
+
+    publish_parts("Plain text", writer=DjangoDocutilsWriter(), settings=writer_settings)
+
+    assert getattr(writer_settings, setting) == value
+
+
+@pytest.fixture
+def svg_source(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> str:
+    """Return an image directive with a local SVG in the working directory."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "logo.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"/>',
+        encoding="utf-8",
+    )
+    return ".. image:: logo.svg"
+
+
+def test_standalone_render_after_writer_reuse(
+    settings: t.Any,
+    svg_source: str,
+) -> None:
+    """A standalone render uses project settings after a per-call override."""
+    settings.DJANGO_DOCUTILS_LIB_RST = {
+        "allow_unsafe_docutils_settings": True,
+        "docutils": {"file_insertion_enabled": True},
+    }
+    writer = DjangoDocutilsWriter()
+    publish_parts_from_doctree(
+        publish_doctree("Plain text"),
+        writer=writer,
+        settings_overrides={"file_insertion_enabled": False},
+    )
+    parts = publish_parts(
+        svg_source,
+        writer=writer,
+        settings_overrides={"file_insertion_enabled": True, "image_loading": "embed"},
+    )
+
+    fragment = parts["fragment"]
+    assert "<svg" in fragment or 'src="data:image/svg+xml;base64,' in fragment
+
+
+@pytest.mark.parametrize("preference", ["writer", "image"])
+def test_trusted_image_embedding_with_reused_doctree(
+    settings: t.Any,
+    svg_source: str,
+    preference: str,
+) -> None:
+    """Reusing a doctree preserves both writer and per-image preferences."""
+    settings.DJANGO_DOCUTILS_LIB_RST = {"allow_unsafe_docutils_settings": True}
+    writer_settings = get_default_settings(HTML5Writer)
+    source = svg_source
+    if preference == "writer":
+        writer_settings.image_loading = "embed"
+    else:
+        if "loading" not in (Image.option_spec or {}):
+            pytest.skip("Docutils before 0.21 has no per-image loading option")
+        source += "\n   :loading: embed"
+    document = publish_doctree(source)
+
+    protected = publish_parts_from_doctree(
+        document,
+        writer=DjangoDocutilsWriter(),
+        settings=writer_settings,
+        settings_overrides={"file_insertion_enabled": False},
+    )
+    assert 'src="logo.svg"' in protected["fragment"]
+
+    parts = publish_parts_from_doctree(
+        document,
+        writer=DjangoDocutilsWriter(),
+        settings=document.settings,
+        settings_overrides={"file_insertion_enabled": True},
+    )
+
+    fragment = parts["fragment"]
+    assert "<svg" in fragment or 'src="data:image/svg+xml;base64,' in fragment
 
 
 @pytest.mark.parametrize(
@@ -753,10 +954,8 @@ def test_sanitize_doctree_raw_skip_requires_project_opt_in(
 def test_writer_transform_output_is_sanitized(settings: t.Any) -> None:
     """A writer transform cannot smuggle unsafe nodes past the sanitizer.
 
-    Transforms run during ``pub.publish()`` — after the pre-publish sanitize
-    pass — so the writer must sanitize again after transforms. Otherwise a
-    transform that builds nodes from untrusted content emits ``javascript:``
-    links or raw HTML even under locked-down defaults.
+    Transforms can add links or raw HTML after the publisher's first pass.
+    The writer must sanitize those nodes before rendering.
     """
     settings.DJANGO_DOCUTILS_LIB_RST = {
         "transforms": ["sanitize_fixtures.InjectingTransform"],
@@ -839,9 +1038,8 @@ def test_meta_refresh_kept_with_unsafe_opt_in(settings: t.Any) -> None:
 def test_per_call_raw_opt_in_kept_through_writer_pass(settings: t.Any) -> None:
     """A per-call raw_enabled override is honored by both sanitize passes.
 
-    With the project opt-in set, ``raw_enabled`` supplied via
-    ``settings_overrides`` must survive the final writer-level sanitize, not
-    only the pre-publish pass.
+    With the project opt-in set, both the publisher and writer must honor
+    ``raw_enabled`` supplied via ``settings_overrides``.
     """
     settings.DJANGO_DOCUTILS_LIB_RST = {"allow_unsafe_docutils_settings": True}
     doctree = publish_doctree("text")
