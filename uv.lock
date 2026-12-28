@@ -463,7 +463,7 @@ wheels = [
 
 [[package]]
 name = "django-docutils"
-version = "0.31.1"
+version = "0.32.0"
 source = { editable = "." }
 dependencies = [
     { name = "django", version = "5.2.20", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },

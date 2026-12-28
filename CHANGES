@@ -27,11 +27,20 @@ $ uv add django-docutils --prerelease allow
 $ uvx --from 'django-docutils' --prerelease allow django-docutils
 ```
 
-## django-docutils 0.32.0 (unreleased)
+## django-docutils 0.33.0 (unreleased)
 
 <!-- KEEP THIS PLACEHOLDER - DO NOT REMOVE OR MODIFY THIS LINE -->
 _Upcoming changes will be written here._
 <!-- END PLACEHOLDER - ADD NEW CHANGELOG ENTRIES BELOW THIS LINE -->
+
+## django-docutils 0.32.0 (2026-12-28)
+
+django-docutils 0.32.0 requires Python 3.11 or newer and fixes three rendering
+problems. Sections without IDs render plain headings, video fallback links keep
+ampersands intact, and images and figures keep their URLs in HTML even when the
+source requests embedding. If you embed images from trusted reStructuredText,
+enable embedding as described in {ref}`security`; otherwise upgrading requires
+no code changes beyond the Python floor.
 
 The return type of `process_metadata()` now covers third-party processors that return values such as datetimes or tuples. Callers can narrow a value to the type their processor supplies. ([#475](https://github.com/tony/django-docutils/pull/475))
 
