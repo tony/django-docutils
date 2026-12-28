@@ -53,6 +53,11 @@ sections with IDs still link to those sections.
 Video fallback links now preserve ampersands in both the URL and the link
 text. If you omit the alternative text, the link displays the video URL.
 
+#### Image embedding in HTML (#476)
+
+Images and figures now keep their URLs in HTML by default, even when the
+source requests embedding. You can still enable embedding for trusted content.
+
 ## django-docutils 0.31.1 (2026-08-08)
 
 django-docutils 0.31.1 is a packaging fix. The project links — documentation,
