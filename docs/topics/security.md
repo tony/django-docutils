@@ -2,15 +2,24 @@
 
 # Security
 
-django-docutils renders [reStructuredText] to HTML and returns that HTML as
-safe template output. The default renderer is locked down for content that may
-come from users, editors, uploads, API requests, or other lower-trust sources.
+django-docutils renders [reStructuredText] to HTML and marks the result as safe
+for Django templates. The default rendering restrictions reduce risk but
+cannot make untrusted markup safe. Treat comments, profile text, uploads,
+and other user-submitted content as untrusted input.
 
-These defaults implement the hardening the [docutils] project recommends for web
-applications in [Deploying Docutils Securely]. They reduce risk; they do not
-make untrusted markup safe to render. The riskiest input is dynamic content —
-reStructuredText (or any markup) that people type into your site themselves,
-such as comments, profile text, or CMS fields.
+## Choosing a Docutils version
+
+If you render untrusted markup, use the latest stable release of [Docutils]
+for current security fixes. The Docutils project publishes its deployment
+recommendations in [Deploying Docutils Securely].
+
+django-docutils can run with older Docutils releases. Its rendering
+restrictions cannot replace security fixes in the Docutils parser, directives,
+and writers. Keep the default restrictions in place when you upgrade.
+
+If your documentation tools require an older Docutils release, run them in a
+separate Python environment so you can keep Docutils up to date in your
+Django application.
 
 [Deploying Docutils Securely]: https://docutils.sourceforge.io/docs/howto/security.html
 [reStructuredText]: https://docutils.sourceforge.io/rst.html

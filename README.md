@@ -6,13 +6,14 @@ support for Django.
 
 Documentation: <https://django-docutils.git-pull.com/>
 
-django-docutils turns off docutils features that are risky on the web — raw
-HTML pass-through, file inclusion, and local `docutils.conf` lookup — and
-filters unsafe link schemes from rendered output. That reduces risk; it does
-not make untrusted markup safe. If people can submit their own
-reStructuredText or Markdown to your site (comments, profiles, CMS fields),
-read the [Security topic](https://django-docutils.git-pull.com/topics/security.html)
-first.
+django-docutils disables raw HTML, file inclusion, and local `docutils.conf`
+lookup by default. It also filters unsafe link schemes. These defaults reduce
+risk but cannot make untrusted markup safe.
+
+If your site renders user-submitted markup, use the latest stable release of
+Docutils for current security fixes. Read the
+[Security topic](https://django-docutils.git-pull.com/topics/security.html)
+before you render comments, profiles, or CMS fields.
 
 ## Quickstart
 

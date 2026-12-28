@@ -16,6 +16,11 @@ Upgrading:
 $ pip install --upgrade django-docutils
 ```
 
+If your site renders user-submitted [reStructuredText], use the latest stable
+release of [Docutils] for current security fixes. Upgrading django-docutils
+alone may leave an older version of Docutils in place. See {ref}`security`
+for deployment guidance.
+
 (developmental-releases)=
 
 ### Developmental releases
@@ -115,8 +120,5 @@ Choose the entry point for your Django site:
 3. {ref}`security`
 4. {ref}`template_filter` for legacy templates that already use the deprecated
    filter
-
-The rendering defaults disable docutils features that are risky on the web;
-if your site accepts user-authored markup, start with {ref}`security`.
 
 [Django]: https://docs.djangoproject.com/
