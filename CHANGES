@@ -33,6 +33,14 @@ $ uvx --from 'django-docutils' --prerelease allow django-docutils
 _Upcoming changes will be written here._
 <!-- END PLACEHOLDER - ADD NEW CHANGELOG ENTRIES BELOW THIS LINE -->
 
+### Fixes
+
+#### Media labels and embedded video links (#482)
+
+The template backend and `DocutilsView` preserve ampersands in media labels.
+When you embed a video, the `rst` tag and filter point the fallback link at
+the same video the player uses.
+
 ## django-docutils 0.32.0 (2026-12-28)
 
 django-docutils 0.32.0 requires Python 3.11 or newer and fixes three rendering
