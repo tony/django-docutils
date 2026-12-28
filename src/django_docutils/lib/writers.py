@@ -41,6 +41,25 @@ class DjangoDocutilsHTMLTranslator(HTMLTranslator):
     def __init__(self, document: nodes.document) -> None:
         HTMLTranslator.__init__(self, document)
 
+    def visit_image(self, node: nodes.image) -> None:
+        """Render the video fallback link with the player's URL and label."""
+        # Docutils appends the whole element before any messages about it.
+        index = len(self.body)
+        super().visit_image(node)
+        element = self.body[index]
+        if not element.startswith("<video "):
+            return
+
+        # Keep the player markup and inline spacing Docutils chose.
+        player, start, _ = element.partition("<a ")
+        _, end, closing = element.rpartition("</a>")
+        if not start or not end:
+            return
+
+        uri = node["uri"]
+        label = self.encode(node.get("alt", uri))
+        self.body[index] = f'{player}<a href="{self.attval(uri)}">{label}</a>{closing}'
+
     def visit_table(self, node: nodes.table) -> None:
         """Open table."""
         node["classes"].extend(["table"])

@@ -48,6 +48,11 @@ django-docutils now requires Python 3.11 or newer. Python 3.10 reached end of li
 Sections without IDs now render with plain headings in HTML. Headings for
 sections with IDs still link to those sections.
 
+#### Ampersands in video links (#478)
+
+Video fallback links now preserve ampersands in both the URL and the link
+text. If you omit the alternative text, the link displays the video URL.
+
 ## django-docutils 0.31.1 (2026-08-08)
 
 django-docutils 0.31.1 is a packaging fix. The project links — documentation,
