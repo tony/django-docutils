@@ -99,9 +99,12 @@ $ uv run ptw .
 
 CI also runs a runtime-dependency smoke test — it installs only
 `[project.dependencies]` into an isolated environment, imports every module,
-and renders RST, so anything imported at runtime but declared in a
-dependency group (`dev`, `docs`, `testing`, `lint`) fails here instead of on
-PyPI. It is skipped by default locally — `conftest.py` skips anything marked
+and renders RST through the publisher helpers, the `{% rst %}` tag, the
+`rst` filter, the `DocutilsTemplates` backend, and `DocutilsView`, so
+anything imported at runtime but declared in a dependency group (`dev`,
+`docs`, `testing`, `lint`) fails here instead of on PyPI. An import inside a
+function body only fails when that function runs, which is why each entry
+point is rendered rather than only imported. It is skipped by default locally — `conftest.py` skips anything marked
 `scripts__runtime_dep_smoketest` unless you ask for it:
 
 ```console
@@ -151,8 +154,9 @@ changes, so consumers pin `>=0.x,<0.y`. Releasing is the owner's process —
 update `CHANGES`, bump the version in `src/django_docutils/__about__.py`,
 commit as `Tag v<version>`, tag `v<version>`, and push both the commit and
 the tag. Pushing a tag matching `refs/tags/*` runs the `release` job in
-`.github/workflows/tests.yml`, which builds the package and publishes to
-PyPI through trusted publishing — no token is stored in the repository.
+`.github/workflows/tests.yml`, which builds the package, runs the smoke
+test against the built wheel and sdist, and publishes to PyPI through
+trusted publishing — no token is stored in the repository.
 
 ## Pull requests
 
