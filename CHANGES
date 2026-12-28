@@ -58,6 +58,15 @@ text. If you omit the alternative text, the link displays the video URL.
 Images and figures now keep their URLs in HTML by default, even when the
 source requests embedding. You can still enable embedding for trusted content.
 
+### Development
+
+#### Smoke test covers each entry point and the release build (#441)
+
+The runtime dependency smoke test now renders through the `{% rst %}` tag, the
+`rst` filter, the `DocutilsTemplates` backend, and `DocutilsView`, so an
+undeclared import inside any of them fails CI. The release job runs the same
+test against the built wheel and sdist before publishing.
+
 ## django-docutils 0.31.1 (2026-08-08)
 
 django-docutils 0.31.1 is a packaging fix. The project links — documentation,
