@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import typing as t
 
-from django_docutils.template import DocutilsTemplates
+from docutils.writers import html4css1
+
+from django_docutils.template import DocutilsTemplate, DocutilsTemplates
 from django_docutils.views import DocutilsResponse, DocutilsView
 
 from .constants import DEFAULT_RST
@@ -65,6 +67,23 @@ def test_view(settings: t.Any, tmp_path: pathlib.Path, rf: RequestFactory) -> No
 
 """
     )
+
+
+def test_inline_object_label() -> None:
+    """Keep inline spacing and encode only the label in the template's writer."""
+    source = """\
+Before |logo| after.
+
+.. |logo| image:: rock&roll.svg
+   :alt: Rock & Roll
+"""
+    stock_visit = html4css1.HTMLTranslator.visit_image
+    html = DocutilsTemplate(source, {}).render()
+
+    assert 'Before <object data="rock&amp;roll.svg"' in html
+    assert ">Rock &amp; Roll</object> after." in html
+    assert html4css1.Writer().translator_class is html4css1.HTMLTranslator
+    assert html4css1.HTMLTranslator.visit_image is stock_visit
 
 
 def test_render_does_not_mutate_shared_options(rf: RequestFactory) -> None:

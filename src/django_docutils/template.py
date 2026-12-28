@@ -12,9 +12,11 @@ from django.template.engine import Engine
 from django.template.exceptions import TemplateDoesNotExist
 from django.utils.safestring import SafeString, mark_safe
 from docutils import writers
+from docutils.writers import html4css1
 
 from django_docutils.lib.directives.code import register_pygments_directive
 from django_docutils.lib.publisher import publish_doctree, publish_parts_from_doctree
+from django_docutils.lib.writers import _configure_html4_writer
 
 
 class DocutilsTemplates(BaseEngine):
@@ -67,6 +69,8 @@ class DocutilsTemplate:
         True
         """
         writer = writers.get_writer_class("html")()
+        if type(writer) is html4css1.Writer:
+            _configure_html4_writer(writer)
         doctree = publish_doctree(self.source)
         parts = publish_parts_from_doctree(doctree, writer=writer)["html_body"]
         assert isinstance(parts, str)

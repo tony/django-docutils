@@ -5,14 +5,18 @@ from __future__ import annotations
 import typing as t
 from contextlib import ExitStack
 
+import docutils
 from django.conf import settings
 from django.utils.module_loading import import_string
 from docutils import nodes
 from docutils.transforms import Transform
+from docutils.writers import html4css1
 from docutils.writers.html5_polyglot import HTMLTranslator, Writer
 
 from .sanitize import _sanitize_doctree
 from .settings import DJANGO_DOCUTILS_LIB_RST
+
+_NEEDS_OBJECT_ENCODING = docutils.__version_info__ < (0, 23, 1)
 
 
 class ParentNodeClassTuple(t.NamedTuple):
@@ -36,30 +40,83 @@ class ParentNodeClassTuple(t.NamedTuple):
     close_tag: str | None
 
 
+def _encode_object_label(
+    translator: html4css1.HTMLTranslator | HTMLTranslator,
+    node: nodes.image,
+    index: int,
+) -> None:
+    """Keep any extra ID spans Docutils places before the fallback text."""
+    label = node.get("alt", node["uri"])
+    opening, match, suffix = translator.body[index].rpartition(f"{label}</object>")
+    if match:
+        translator.body[index] = f"{opening}{translator.encode(label)}</object>{suffix}"
+
+
+class _TemplateHTMLTranslator(html4css1.HTMLTranslator):
+    """Encode object labels in the template backend's HTML4 output."""
+
+    def visit_image(self, node: nodes.image) -> None:
+        """Preserve the element and inline spacing Docutils chose."""
+        super().visit_image(node)
+        if self.body[-1].startswith("<object "):
+            _encode_object_label(self, node, -1)
+
+
+def _configure_html4_writer(writer: html4css1.Writer) -> None:
+    """Keep custom translators and use native label encoding when available."""
+    if _NEEDS_OBJECT_ENCODING and writer.translator_class is html4css1.HTMLTranslator:
+        writer.translator_class = _TemplateHTMLTranslator
+
+
 class DjangoDocutilsHTMLTranslator(HTMLTranslator):
     """Django Docutils touchups to docutil's HTML renderer."""
 
-    def __init__(self, document: nodes.document) -> None:
-        HTMLTranslator.__init__(self, document)
+    if docutils.__version_info__ < (0, 23, 2):
+        _video_src: str | None = None
 
-    def visit_image(self, node: nodes.image) -> None:
-        """Render the video fallback link with the player's URL and label."""
-        # Docutils appends the whole element before any messages about it.
-        index = len(self.body)
-        super().visit_image(node)
-        element = self.body[index]
-        if not element.startswith("<video "):
-            return
+        def starttag(
+            self,
+            node: nodes.Element,
+            tagname: str,
+            suffix: str = "\n",
+            empty: bool = False,
+            **attributes: object,
+        ) -> str:
+            """Capture the player's URL before Docutils formats the attributes."""
+            if tagname == "video":
+                src = attributes.get("src")
+                if isinstance(src, str):
+                    self._video_src = src
+            return super().starttag(node, tagname, suffix, empty, **attributes)
 
-        # Keep the player markup and inline spacing Docutils chose.
-        player, start, _ = element.partition("<a ")
-        _, end, closing = element.rpartition("</a>")
-        if not start or not end:
-            return
+        def visit_image(self, node: nodes.image) -> None:
+            """Link to the player's URL and default the label to the original URI."""
+            # Docutils appends the element before any messages about it.
+            index = len(self.body)
+            previous_src, self._video_src = self._video_src, None
+            try:
+                super().visit_image(node)
+                src = self._video_src
+            finally:
+                self._video_src = previous_src
 
-        uri = node["uri"]
-        label = self.encode(node.get("alt", uri))
-        self.body[index] = f'{player}<a href="{self.attval(uri)}">{label}</a>{closing}'
+            element = self.body[index]
+            if _NEEDS_OBJECT_ENCODING and element.startswith("<object "):
+                _encode_object_label(self, node, index)
+                return
+            if src is None and not element.startswith("<video "):
+                return
+
+            # Keep the player markup and inline spacing Docutils chose.
+            player, start, _ = element.partition("<a ")
+            _, end, closing = element.rpartition("</a>")
+            if not start or not end:
+                return
+
+            # A custom translator can supply its own start tag.
+            href = self.attval(src if src is not None else node["uri"])
+            label = self.encode(node.get("alt", node["uri"]))
+            self.body[index] = f'{player}<a href="{href}">{label}</a>{closing}'
 
     def visit_table(self, node: nodes.table) -> None:
         """Open table."""
