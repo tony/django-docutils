@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from django.utils.encoding import force_bytes
+from docutils import nodes
 from docutils.core import publish_doctree
 from docutils.writers.html5_polyglot import Writer
 
-from django_docutils.lib.publisher import publish_parts_from_doctree
+from django_docutils.lib.publisher import (
+    publish_html_from_doctree,
+    publish_parts_from_doctree,
+)
 from django_docutils.lib.settings import DJANGO_DOCUTILS_LIB_RST
 from django_docutils.lib.writers import DjangoDocutilsWriter
 
@@ -53,3 +57,16 @@ some content
 
     assert "key1" not in parts["html_body"]
     assert "first section" in parts["html_body"]
+
+
+def test_section_heading_links() -> None:
+    """Link headings only when their section has an ID."""
+    doctree = publish_doctree("")
+    doctree += nodes.section("", nodes.title("", "Overview"), ids=["overview"])
+    doctree += nodes.section("", nodes.title("", "Notes"))
+
+    html = publish_html_from_doctree(doctree)
+
+    assert html is not None
+    assert 'href="#overview">Overview</a>' in html
+    assert "<h2>Notes</h2>" in html
